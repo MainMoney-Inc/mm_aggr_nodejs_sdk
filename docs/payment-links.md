@@ -2,8 +2,8 @@
 
 A payment link is a hosted page you create through the API. You send the link's
 `url` to a customer (email, SMS, chat, QR code) and they pay there by card or
-mobile money. The amount is fixed when you create the link; the customer cannot
-change it. The API key must have the `PAYMENT_LINK` scope.
+mobile money. The amount is fixed when you create the link unless you make it a free-amount
+link (see Reusable links). The API key must have the `PAYMENT_LINK` scope.
 
 ```ts
 import { Client } from "@mainmoneyapp/sdk";
@@ -19,7 +19,7 @@ const client = new Client({
 
 ```ts
 const link = await client.paymentLinks.create({
-  reference: "INV-2026-0042",       // your unique reference (max 100 chars)
+  merchant_reference: "INV-2026-0042", // your reference, mandatory (max 100 chars)
   amount: "25.00",                   // decimal string
   currency: "USD",
   title: "Invoice 42",               // optional, shown to the customer
@@ -40,7 +40,8 @@ console.log(link.url);             // the public URL the customer pays at
 
 `url` is the only thing the customer needs. Share it as is; do not rebuild it.
 The create endpoint does not list an `Idempotency-Key` header in the API
-contract, so the SDK does not send one. Use a unique `reference` per link.
+contract, so the SDK does not send one. Use a unique `merchant_reference` per link: it must not already be used by one
+of your payment links or deposits (409 otherwise).
 
 - `expires_at`: the link stops accepting payments after this time and its status
   becomes `EXPIRED`.
@@ -56,7 +57,7 @@ contract, so the SDK does not send one. Use a unique `reference` per link.
 ```ts
 const page = await client.paymentLinks.list({ status: "ACTIVE", page: 1 });
 for (const item of page.results) {
-  console.log(item.reference, item.status, item.url);
+  console.log(item.merchant_reference, item.status, item.url);
 }
 
 const one = await client.paymentLinks.get(link.id);
@@ -114,3 +115,57 @@ try {
   throw error;
 }
 ```
+
+## Two references
+
+A link has two references. `reference` (`PL...`) is MainMoney's internal
+reference and the link's identity in webhooks. `merchant_reference` is yours.
+Each payment on a link has its own `merchant_reference` and a `DP...` internal
+reference. For a single-use link created through the API, the payment reuses the
+link's `merchant_reference`.
+
+## Reusable links: do not create one link per request
+
+A link for donations or a generic card payment can be reused. Create it once
+(or fetch it by your reference) and cache its `url`.
+
+```ts
+// Created the first time, returned unchanged afterwards.
+const donate = await client.paymentLinks.getOrCreate({
+  merchant_reference: "DONATE",
+  amount_mode: "free",             // the payer enters the amount
+  min_amount: "1.00",
+  max_amount: "1000.00",
+  currency: "USD",
+  single_use: false,               // reusable
+  title: "Donate",
+});
+
+// Or look it up yourself.
+const existing = await client.paymentLinks.findByMerchantReference("DONATE");
+```
+
+Other modes: `amount_mode: "options"` with `amount_options` offers priced choices.
+Give each option a `code`; the payer's selection refers to it.
+
+## One payment with its own title, description or amount
+
+```ts
+const session = await client.paymentLinks.createSession(donate.id, {
+  title: "Order 42",              // shown to this payer only
+  description: "Two shirts",
+  merchant_reference: "ORD-42",   // this payment's reference (must be unused)
+  amount: "30.00",                // fixes the amount for this payer (free links)
+});
+redirect(session.url);            // valid for 24 hours
+```
+
+The overrides are signed by MainMoney, so the payer cannot alter them, and the
+link itself is not changed.
+
+## Matching webhooks
+
+A deposit webhook for a payment made on a link carries
+`payment_link: { reference, merchant_reference }` next to the payment's own
+`merchant_reference` and `internal_reference` (`DP...`). Match
+`payment_link.merchant_reference` to your records to know which link was paid.

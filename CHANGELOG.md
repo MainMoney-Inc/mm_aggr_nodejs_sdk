@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+## 0.3.0
+
+- **Breaking:** `PaymentLinkCreateInput.reference` is now `merchant_reference` (mandatory). `PaymentLink.reference` is the internal `PL...` reference; your own is `PaymentLink.merchant_reference`.
+- Added `paymentLinks.getOrCreate`, `paymentLinks.findByMerchantReference` and `paymentLinks.createSession` (per-payment title, description, reference and amount).
+- Payment link inputs cover `amount_mode` (fixed, free, options), `min_amount`, `max_amount`, `amount_options` (with option `code`), `max_payments`, card network, provider and country restrictions and `fee_bearer`.
+
 ## 0.2.0
 
 - Added `client.paymentLinks` (`create`, `list`, `get`, `cancel`) for the Payment Links API; requires an API key with the `PAYMENT_LINK` scope.

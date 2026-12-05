@@ -260,7 +260,8 @@ describe("Client", () => {
 describe("paymentLinks", () => {
   const link = {
     id: "9f1c0a52-0000-4000-8000-000000000001",
-    reference: "INV-1",
+    reference: "PL1234abcdef0123",
+    merchant_reference: "INV-1",
     amount: "25.00",
     currency: "USD",
     status: "ACTIVE",
@@ -272,7 +273,7 @@ describe("paymentLinks", () => {
     const { client, mock } = clientWithMock([tokenResponse(), new HttpResponse(201, JSON.stringify(link))]);
 
     const created = await client.paymentLinks.create({
-      reference: "INV-1",
+      merchant_reference: "INV-1",
       amount: "25.00",
       currency: "USD",
       single_use: true,
@@ -282,16 +283,59 @@ describe("paymentLinks", () => {
     const call = mock.history[1];
     expect(call.method).toBe("POST");
     expect(call.uri).toBe("https://example.test/api/v1/payment-links/");
-    expect(call.options.json).toMatchObject({ reference: "INV-1", single_use: true });
+    expect(call.options.json).toMatchObject({ merchant_reference: "INV-1", single_use: true });
     expect(call.options.headers?.["X-Merchant-Account"]).toBeUndefined();
     expect(call.options.headers?.["Idempotency-Key"]).toBeUndefined();
+  });
+
+  it("gets or creates a reusable link by merchant reference", async () => {
+    const { client, mock } = clientWithMock([tokenResponse(), new HttpResponse(200, JSON.stringify(link))]);
+
+    const found = await client.paymentLinks.getOrCreate({
+      merchant_reference: "DONATE",
+      amount_mode: "free",
+      currency: "USD",
+      single_use: false,
+    });
+
+    expect(found.reference).toBe("PL1234abcdef0123");
+    expect(mock.history[1].uri).toBe("https://example.test/api/v1/payment-links/get-or-create/");
+    expect(mock.history[1].options.json).toMatchObject({ merchant_reference: "DONATE", single_use: false });
+  });
+
+  it("finds a link by the reference you sent", async () => {
+    const page = { count: 1, results: [link] };
+    const { client, mock } = clientWithMock([
+      tokenResponse(),
+      new HttpResponse(200, JSON.stringify(page)),
+      new HttpResponse(200, JSON.stringify({ count: 0, results: [] })),
+    ]);
+
+    expect((await client.paymentLinks.findByMerchantReference("INV-1"))?.merchant_reference).toBe("INV-1");
+    expect(mock.history[1].options.query).toEqual({ merchant_reference: "INV-1" });
+    expect(await client.paymentLinks.findByMerchantReference("NOPE")).toBeNull();
+  });
+
+  it("opens one payment with its own title, reference and amount", async () => {
+    const session = { url: "https://pay.example.test/l/abc?s=signed", expires_at: "2026-12-06T00:00:00Z" };
+    const { client, mock } = clientWithMock([tokenResponse(), new HttpResponse(201, JSON.stringify(session))]);
+
+    const opened = await client.paymentLinks.createSession(link.id, {
+      title: "Order 42",
+      merchant_reference: "ORD-42",
+      amount: "30.00",
+    });
+
+    expect(opened.url).toContain("?s=");
+    expect(mock.history[1].uri).toBe(`https://example.test/api/v1/payment-links/${link.id}/sessions/`);
+    expect(mock.history[1].options.json).toEqual({ title: "Order 42", merchant_reference: "ORD-42", amount: "30.00" });
   });
 
   it("sends X-Merchant-Account on behalf of a seller", async () => {
     const { client, mock } = clientWithMock([tokenResponse(), new HttpResponse(201, JSON.stringify(link))]);
 
     await client.paymentLinks.create(
-      { reference: "INV-1", amount: "25.00", currency: "USD" },
+      { merchant_reference: "INV-1", amount: "25.00", currency: "USD" },
       { merchantAccount: "acct_1" },
     );
 

@@ -70,7 +70,7 @@ scope `PAYMENT_LINK` required). Full guide: [docs/payment-links.md](docs/payment
 
 ```ts
 const link = await client.paymentLinks.create({
-  reference: "INV-2026-0042",
+  merchant_reference: "INV-2026-0042",
   amount: "25.00",
   currency: "USD",
   expires_at: "2026-12-31T23:59:59Z",
