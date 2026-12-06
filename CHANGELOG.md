@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+## 0.3.1
+
+- `PaymentLinkStatus` now includes `PAUSED`, the status a payment link takes while it is paused.
+
 ## 0.3.0
 
 - **Breaking:** `PaymentLinkCreateInput.reference` is now `merchant_reference` (mandatory). `PaymentLink.reference` is the internal `PL...` reference; your own is `PaymentLink.merchant_reference`.
