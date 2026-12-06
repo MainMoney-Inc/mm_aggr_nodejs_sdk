@@ -2,7 +2,7 @@
 
 import { Resource } from "./resource.js";
 
-export type PaymentLinkStatus = "ACTIVE" | "PAID" | "EXPIRED" | "CANCELLED";
+export type PaymentLinkStatus = "ACTIVE" | "PAUSED" | "PAID" | "EXPIRED" | "CANCELLED";
 export type PaymentLinkMethod = "card" | "mobile_money";
 
 export type PaymentLinkAmountMode = "fixed" | "free" | "options";
