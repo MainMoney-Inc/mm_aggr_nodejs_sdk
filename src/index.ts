@@ -24,4 +24,4 @@ export type {
   PaymentSessionInput,
 } from "./resources/payment-links.js";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
